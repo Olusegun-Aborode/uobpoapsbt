@@ -13,7 +13,7 @@ export default function MintButton() {
     const [certificateId, setCertificateId] = useState<number | null>(null);
     const [mintAddress, setMintAddress] = useState<string | null>(null);
     const [signature, setSignature] = useState<string | null>(null);
-    const [tokenAccount, setTokenAccount] = useState<string | null>(null);
+    const [assetAddress, setAssetAddress] = useState<string | null>(null);
 
     const generateCertificateImage = async (studentName: string, certId: number): Promise<string> => {
         return new Promise((resolve, reject) => {
@@ -130,7 +130,7 @@ export default function MintButton() {
             const responseData = await mintResponse.json();
             setMintAddress(responseData.mintAddress);
             setSignature(responseData.signature);
-            setTokenAccount(responseData.tokenAccount);
+            setAssetAddress(responseData.assetAddress);
             setStep('success');
 
         } catch (err: any) {
@@ -218,14 +218,14 @@ export default function MintButton() {
                         View Transaction (Proof)
                     </a>
 
-                    {tokenAccount && (
+                    {assetAddress && (
                         <a
-                            href={`https://explorer.solana.com/address/${tokenAccount}`}
+                            href={`https://explorer.solana.com/address/${assetAddress}`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="bg-purple-600 text-center text-white px-6 py-3 rounded-lg hover:bg-purple-700 transition-colors w-full"
                         >
-                            View Token (SBT)
+                            View NFT (Asset)
                         </a>
                     )}
 
@@ -237,7 +237,7 @@ export default function MintButton() {
                             setCertificateId(null);
                             setMintAddress(null);
                             setSignature(null);
-                            setTokenAccount(null);
+                            setAssetAddress(null);
                         }}
                         className="bg-gray-600 text-white px-6 py-3 rounded-lg hover:bg-gray-700 transition-colors w-full"
                     >

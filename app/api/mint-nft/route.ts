@@ -1,15 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { Connection, Keypair, PublicKey } from '@solana/web3.js';
-import {
-    createAssociatedTokenAccountInstruction,
-    createMintToInstruction,
-    createFreezeAccountInstruction,
-    createThawAccountInstruction,
-    getAssociatedTokenAddress,
-    TOKEN_PROGRAM_ID,
-    ASSOCIATED_TOKEN_PROGRAM_ID,
-} from '@solana/spl-token';
-import { Transaction, sendAndConfirmTransaction } from '@solana/web3.js';
+import { createUmi } from '@metaplex-foundation/umi-bundle-defaults';
+import { createSignerFromKeypair, signerIdentity, generateSigner, publicKey } from '@metaplex-foundation/umi';
+import { create } from '@metaplex-foundation/mpl-core';
+import { base58 } from '@metaplex-foundation/umi/serializers';
 
 export async function POST(req: NextRequest) {
     try {
@@ -22,134 +15,73 @@ export async function POST(req: NextRequest) {
             );
         }
 
-        console.log('=== MINTING FROZEN SPL TOKEN SBT ===');
+        console.log('=== MINTING METAPLEX CORE NFT (SBT) ===');
         console.log('Recipient:', walletAddress);
         console.log('Name:', name);
         console.log('Certificate ID:', certificateId);
+        console.log('Metadata URI:', metadataUri);
 
-        // Load your wallet
+        // 1. Setup Umi
+        const rpcUrl = process.env.NEXT_PUBLIC_RPC_ENDPOINT || 'https://api.mainnet-beta.solana.com';
+        const umi = createUmi(rpcUrl);
+
+        // 2. Load Wallet
         const privateKeyArray = JSON.parse(process.env.SOLANA_PRIVATE_KEY || '[]');
         if (privateKeyArray.length === 0) {
             throw new Error('SOLANA_PRIVATE_KEY not configured');
         }
 
-        const payer = Keypair.fromSecretKey(new Uint8Array(privateKeyArray));
+        const keypair = umi.eddsa.createKeypairFromSecretKey(new Uint8Array(privateKeyArray));
+        const signer = createSignerFromKeypair(umi, keypair);
+        umi.use(signerIdentity(signer));
 
-        const connection = new Connection(
-            process.env.NEXT_PUBLIC_RPC_ENDPOINT || 'https://api.mainnet-beta.solana.com',
-            'confirmed'
-        );
+        // 3. Generate Asset Signer
+        const asset = generateSigner(umi);
+        const recipient = publicKey(walletAddress);
 
-        // Load master token mint address
-        const mintAddressStr = process.env.TOKEN_MINT_ADDRESS;
-        if (!mintAddressStr) {
-            throw new Error('TOKEN_MINT_ADDRESS not configured. Run create-master-mint script first.');
-        }
+        console.log('Asset Address:', asset.publicKey.toString());
 
-        const mint = new PublicKey(mintAddressStr);
-        const recipient = new PublicKey(walletAddress);
+        // 4. Mint Core NFT
+        // Soulbound logic: PermanentFreezeDelegate owned by Creator (us)
+        const tx = await create(umi, {
+            asset,
+            name: `Blockchain in Action - ${name}`,
+            uri: metadataUri,
+            owner: recipient,
+            plugins: [
+                {
+                    type: 'PermanentFreezeDelegate',
+                    frozen: true,
+                    authority: { type: 'Address', address: signer.publicKey },
+                },
+            ],
+        }).sendAndConfirm(umi);
 
-        console.log('Master Mint:', mint.toString());
+        console.log('✅ Metaplex Core NFT minted successfully!');
 
-        // Get associated token account address for recipient
-        const recipientTokenAccount = await getAssociatedTokenAddress(
-            mint,
-            recipient,
-            false,
-            TOKEN_PROGRAM_ID,
-            ASSOCIATED_TOKEN_PROGRAM_ID
-        );
-
-        console.log('Recipient Token Account:', recipientTokenAccount.toString());
-
-        // Check if token account exists
-        const accountInfo = await connection.getAccountInfo(recipientTokenAccount);
-
-        const transaction = new Transaction();
-
-        // Create token account if it doesn't exist
-        if (!accountInfo) {
-            console.log('Creating associated token account...');
-            transaction.add(
-                createAssociatedTokenAccountInstruction(
-                    payer.publicKey, // payer
-                    recipientTokenAccount, // associated token account
-                    recipient, // owner
-                    mint, // mint
-                    TOKEN_PROGRAM_ID,
-                    ASSOCIATED_TOKEN_PROGRAM_ID
-                )
-            );
-        } else {
-            console.log('Token account already exists. Thawing account...');
-            transaction.add(
-                createThawAccountInstruction(
-                    recipientTokenAccount,
-                    mint,
-                    payer.publicKey,
-                    [],
-                    TOKEN_PROGRAM_ID
-                )
-            );
-        }
-
-        // Mint 1 token to the recipient
-        console.log('Minting 1 certificate token...');
-        transaction.add(
-            createMintToInstruction(
-                mint, // mint
-                recipientTokenAccount, // destination
-                payer.publicKey, // mint authority
-                1, // amount (1 token, 0 decimals)
-                [],
-                TOKEN_PROGRAM_ID
-            )
-        );
-
-        // CRITICAL: Freeze the account to make it non-transferrable (SBT)
-        console.log('Freezing token account (making it soulbound)...');
-        transaction.add(
-            createFreezeAccountInstruction(
-                recipientTokenAccount, // account to freeze
-                mint, // mint
-                payer.publicKey, // freeze authority
-                [],
-                TOKEN_PROGRAM_ID
-            )
-        );
-
-        // Send transaction
-        console.log('Sending transaction...');
-        const signature = await sendAndConfirmTransaction(
-            connection,
-            transaction,
-            [payer],
-            { commitment: 'confirmed' }
-        );
-
-        console.log('✅ Frozen SPL Token SBT minted successfully!');
+        // Extract signature
+        const signature = base58.deserialize(tx.signature)[0];
         console.log('Signature:', signature);
-        console.log('Token Account:', recipientTokenAccount.toString());
 
         return NextResponse.json({
             success: true,
             signature,
-            tokenAccount: recipientTokenAccount.toString(),
-            mintAddress: mint.toString(),
-            frozen: true,
+            assetAddress: asset.publicKey.toString(),
+            mintAddress: asset.publicKey.toString(), // For compatibility
             soulbound: true,
-            cost: '~0.002 SOL',
+            standard: 'Metaplex Core',
+            cost: '~0.0037 SOL',
             explorerUrl: `https://explorer.solana.com/tx/${signature}`,
-            tokenExplorerUrl: `https://explorer.solana.com/address/${recipientTokenAccount.toString()}`,
+            assetExplorerUrl: `https://explorer.solana.com/address/${asset.publicKey.toString()}`,
         });
 
     } catch (error: any) {
-        console.error('=== ERROR MINTING FROZEN SPL TOKEN SBT ===');
+        console.error('=== ERROR MINTING METAPLEX CORE ===');
         console.error(error);
 
         return NextResponse.json(
             {
-                error: error.message || 'Failed to mint SBT',
+                error: error.message || 'Failed to mint Core NFT',
                 details: error.toString(),
             },
             { status: 500 }

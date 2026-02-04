@@ -11,6 +11,11 @@
     "dependencies": {
         "@metaplex-foundation/js": "^0.20.1",
         "@metaplex-foundation/mpl-bubblegum": "^5.0.2",
+        "@metaplex-foundation/mpl-core": "^1.7.0",
+        "@metaplex-foundation/umi": "^1.4.1",
+        "@metaplex-foundation/umi-bundle-defaults": "^1.4.1",
+        "@metaplex-foundation/umi-signer-wallet-adapters": "^1.4.1",
+        "@metaplex-foundation/umi-web3js-adapters": "^1.4.1",
         "@solana/spl-account-compression": "^0.4.1",
         "@solana/wallet-adapter-base": "^0.9.23",
         "@solana/wallet-adapter-react": "^0.15.35",
