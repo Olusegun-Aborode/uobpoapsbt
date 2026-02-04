@@ -1,7 +1,8 @@
+```typescript
 import { NextRequest, NextResponse } from 'next/server';
 import { createUmi } from '@metaplex-foundation/umi-bundle-defaults';
 import { createSignerFromKeypair, signerIdentity, generateSigner, publicKey } from '@metaplex-foundation/umi';
-import { create } from '@metaplex-foundation/mpl-core';
+import { create, fetchCollection } from '@metaplex-foundation/mpl-core';
 import { base58 } from '@metaplex-foundation/umi/serializers';
 
 export async function POST(req: NextRequest) {
@@ -39,15 +40,23 @@ export async function POST(req: NextRequest) {
         const asset = generateSigner(umi);
         const recipient = publicKey(walletAddress);
 
-        console.log('Asset Address:', asset.publicKey.toString());
+        // Hardcoded collection address for "Blockchain in Action 2026"
+        // Ideally this comes from env vars, but we'll hardcode for simplicity/stability
+        const collectionAddress = publicKey('8ytc5bF5MgcTuEArCX8zsjJ8zxedQh2ZehViMrgB9ynL');
 
-        // 4. Mint Core NFT
-        // Soulbound logic: PermanentFreezeDelegate owned by Creator (us)
+        // Fetch Collection
+        const collection = await fetchCollection(umi, collectionAddress);
+
+        console.log('Asset Address:', asset.publicKey.toString());
+        console.log('Collection:', collectionAddress.toString());
+
+        // 4. Mint Core NFT (Soulbound + Collection)
         const tx = await create(umi, {
             asset,
-            name: `Blockchain in Action - ${name}`,
+            name: `Blockchain in Action - ${ name } `,
             uri: metadataUri,
             owner: recipient,
+            collection: collection, // Pass full object
             plugins: [
                 {
                     type: 'PermanentFreezeDelegate',
@@ -72,19 +81,19 @@ export async function POST(req: NextRequest) {
             standard: 'Metaplex Core',
             cost: '~0.0037 SOL',
             explorerUrl: `https://explorer.solana.com/tx/${signature}`,
-            assetExplorerUrl: `https://explorer.solana.com/address/${asset.publicKey.toString()}`,
+assetExplorerUrl: `https://explorer.solana.com/address/${asset.publicKey.toString()}`,
         });
 
     } catch (error: any) {
-        console.error('=== ERROR MINTING METAPLEX CORE ===');
-        console.error(error);
+    console.error('=== ERROR MINTING METAPLEX CORE ===');
+    console.error(error);
 
-        return NextResponse.json(
-            {
-                error: error.message || 'Failed to mint Core NFT',
-                details: error.toString(),
-            },
-            { status: 500 }
-        );
-    }
+    return NextResponse.json(
+        {
+            error: error.message || 'Failed to mint Core NFT',
+            details: error.toString(),
+        },
+        { status: 500 }
+    );
+}
 }
