@@ -12,6 +12,8 @@ export default function MintButton() {
     const [error, setError] = useState<string | null>(null);
     const [certificateId, setCertificateId] = useState<number | null>(null);
     const [mintAddress, setMintAddress] = useState<string | null>(null);
+    const [signature, setSignature] = useState<string | null>(null);
+    const [tokenAccount, setTokenAccount] = useState<string | null>(null);
 
     const generateCertificateImage = async (studentName: string, certId: number): Promise<string> => {
         return new Promise((resolve, reject) => {
@@ -125,8 +127,10 @@ export default function MintButton() {
 
             if (!mintResponse.ok) throw new Error('Failed to mint NFT');
 
-            const { mintAddress: mint } = await mintResponse.json();
-            setMintAddress(mint);
+            const responseData = await mintResponse.json();
+            setMintAddress(responseData.mintAddress);
+            setSignature(responseData.signature);
+            setTokenAccount(responseData.tokenAccount);
             setStep('success');
 
         } catch (err: any) {
@@ -204,15 +208,27 @@ export default function MintButton() {
                 <p className="text-sm text-gray-600">Certificate #{certificateId?.toString().padStart(4, '0')}</p>
                 {generatedImage && <img src={generatedImage} alt="Certificate" className="w-full max-w-md rounded-lg shadow-lg" />}
 
-                <div className="flex gap-4 mt-4">
+                <div className="flex flex-col gap-3 mt-4 w-full px-4">
                     <a
-                        href={`https://explorer.solana.com/address/${mintAddress}`}
+                        href={`https://explorer.solana.com/tx/${signature}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-colors"
+                        className="bg-blue-600 text-center text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-colors w-full"
                     >
-                        View on Explorer
+                        View Transaction (Proof)
                     </a>
+
+                    {tokenAccount && (
+                        <a
+                            href={`https://explorer.solana.com/address/${tokenAccount}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="bg-purple-600 text-center text-white px-6 py-3 rounded-lg hover:bg-purple-700 transition-colors w-full"
+                        >
+                            View Token (SBT)
+                        </a>
+                    )}
+
                     <button
                         onClick={() => {
                             setStep('input');
@@ -220,8 +236,10 @@ export default function MintButton() {
                             setGeneratedImage(null);
                             setCertificateId(null);
                             setMintAddress(null);
+                            setSignature(null);
+                            setTokenAccount(null);
                         }}
-                        className="bg-gray-600 text-white px-6 py-3 rounded-lg hover:bg-gray-700 transition-colors"
+                        className="bg-gray-600 text-white px-6 py-3 rounded-lg hover:bg-gray-700 transition-colors w-full"
                     >
                         Mint Another
                     </button>
