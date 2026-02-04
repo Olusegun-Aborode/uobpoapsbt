@@ -4,6 +4,7 @@ import {
     createAssociatedTokenAccountInstruction,
     createMintToInstruction,
     createFreezeAccountInstruction,
+    createThawAccountInstruction,
     getAssociatedTokenAddress,
     TOKEN_PROGRAM_ID,
     ASSOCIATED_TOKEN_PROGRAM_ID,
@@ -80,7 +81,16 @@ export async function POST(req: NextRequest) {
                 )
             );
         } else {
-            console.log('Token account already exists');
+            console.log('Token account already exists. Thawing account...');
+            transaction.add(
+                createThawAccountInstruction(
+                    recipientTokenAccount,
+                    mint,
+                    payer.publicKey,
+                    [],
+                    TOKEN_PROGRAM_ID
+                )
+            );
         }
 
         // Mint 1 token to the recipient
